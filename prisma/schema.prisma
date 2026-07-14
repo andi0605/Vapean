@@ -1,0 +1,288 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  CUSTOMER
+}
+
+enum StockType {
+  IN
+  OUT
+  ADJUSTMENT
+}
+
+enum OrderStatus {
+  WAITING_PAYMENT
+  PAID
+  PROCESSING
+  SHIPPING
+  COMPLETED
+  CANCELLED
+}
+
+model User {
+  id           String        @id @default(uuid())
+  email        String        @unique
+  name         String
+  passwordHash String
+  role         Role          @default(CUSTOMER)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  addresses    Address[]
+  orders       Order[]
+  wishlists    Wishlist[]
+  activityLogs ActivityLog[]
+
+  @@map("users")
+}
+
+model Address {
+  id            String   @id @default(uuid())
+  userId        String
+  recipientName String
+  phone         String
+  street        String
+  city          String
+  province      String
+  postalCode    String
+  isDefault     Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("addresses")
+}
+
+model Brand {
+  id          String    @id @default(uuid())
+  name        String    @unique
+  slug        String    @unique
+  logoUrl     String?
+  description String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  products    Product[]
+
+  @@map("brands")
+}
+
+model Category {
+  id          String    @id @default(uuid())
+  name        String    @unique
+  slug        String    @unique
+  description String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  products    Product[]
+
+  @@map("categories")
+}
+
+model Product {
+  id             String          @id @default(uuid())
+  name           String
+  sku            String          @unique
+  slug           String          @unique
+  brandId        String
+  categoryId     String
+  costPrice      Float           // Harga Modal
+  price          Float           // Harga Jual
+  discountPrice  Float?          // Harga Diskon
+  discountPercent Float?         // Persen Diskon
+  description    String
+  stock          Int             @default(0)
+  featured       Boolean         @default(false)
+  status         String          @default("ACTIVE") // ACTIVE, INACTIVE
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  brand          Brand           @relation(fields: [brandId], references: [id], onDelete: Restrict)
+  category       Category        @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  images         ProductImage[]
+  stockHistories StockHistory[]
+  reviews        Review[]
+  wishlists      Wishlist[]
+
+  @@map("products")
+}
+
+model ProductImage {
+  id        String   @id @default(uuid())
+  productId String
+  url       String
+  isPrimary Boolean  @default(false)
+  createdAt DateTime @default(now())
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@map("product_images")
+}
+
+model StockHistory {
+  id        String    @id @default(uuid())
+  productId String
+  quantity  Int
+  type      StockType
+  notes     String?
+  createdAt DateTime  @default(now())
+  product   Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@map("stock_histories")
+}
+
+model Order {
+  id           String      @id // e.g. VPN-20260001
+  userId       String
+  customerName String
+  subtotal     Float
+  uniqueCode   Int         // e.g. 237 unique payment code
+  total        Float
+  status       OrderStatus @default(WAITING_PAYMENT)
+  addressId    String
+  notes        String?
+  whatsappSent Boolean     @default(false)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+  user         User        @relation(fields: [userId], references: [id], onDelete: Restrict)
+  items        OrderItem[]
+  payments     Payment[]
+
+  @@map("orders")
+}
+
+model OrderItem {
+  id        String   @id @default(uuid())
+  orderId   String
+  productId String
+  price     Float
+  quantity  Int
+  subtotal  Float
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@map("order_items")
+}
+
+model Payment {
+  id         String       @id @default(uuid())
+  orderId    String
+  amount     Float
+  status     String       @default("PENDING") // PENDING, VERIFIED, REJECTED
+  proofUrl   String?
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+  order      Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  logs       PaymentLog[]
+
+  @@map("payments")
+}
+
+model PaymentLog {
+  id         String   @id @default(uuid())
+  paymentId  String
+  action     String
+  details    String?
+  createdAt  DateTime @default(now())
+  payment    Payment  @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+
+  @@map("payment_logs")
+}
+
+model Review {
+  id        String   @id @default(uuid())
+  productId String
+  name      String
+  rating    Int
+  comment   String
+  status    String   @default("PENDING") // PENDING, APPROVED
+  createdAt DateTime @default(now())
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@map("reviews")
+}
+
+model Wishlist {
+  id        String   @id @default(uuid())
+  userId    String
+  productId String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, productId])
+  @@map("wishlists")
+}
+
+model Banner {
+  id        String   @id @default(uuid())
+  title     String
+  subtitle  String?
+  imageUrl  String
+  linkUrl   String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  @@map("banners")
+}
+
+model Promotion {
+  id             String    @id @default(uuid())
+  code           String    @unique
+  discountType   String    // PERCENT, FIXED
+  discountValue  Float
+  minTransaction Float?
+  maxDiscount    Float?
+  isActive       Boolean   @default(true)
+  description    String
+  expiryDate     DateTime
+  createdAt      DateTime  @default(now())
+
+  @@map("promotions")
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  title     String
+  message   String
+  type      String   @default("SYSTEM") // ORDER, STOCK, SYSTEM, REVIEW
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@map("notifications")
+}
+
+model Setting {
+  id               String   @id @default(uuid())
+  websiteName      String   @default("Vapean")
+  logoUrl          String?
+  whatsappNumber   String
+  address          String
+  instagramUrl     String?
+  facebookUrl      String?
+  tiktokUrl        String?
+  email            String
+  operationalHours String
+  qrisCodeUrl      String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@map("settings")
+}
+
+model ActivityLog {
+  id        String   @id @default(uuid())
+  userId    String?
+  action    String
+  details   String?
+  createdAt DateTime @default(now())
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@map("activity_logs")
+}
